@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘 뭐 먹지? - 완벽한 메뉴 추천</title>
+    <style>
+        /* 앱의 전체적인 디자인(UI)을 담당하는 CSS */
+        body { 
+            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; 
+            background-color: #f4f7f6; 
+            color: #333; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+        }
+        .container { 
+            background: white; 
+            width: 100%; 
+            max-width: 400px; 
+            padding: 30px; 
+            border-radius: 20px; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05); 
+            text-align: center; 
+        }
+        /* 페이지 전환을 위한 설정 */
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        h2 { color: #ff6b6b; margin-bottom: 5px; }
+        p { color: #888; font-size: 14px; margin-bottom: 20px; }
+        
+        input, select { 
+            width: 100%; 
+            padding: 12px; 
+            margin-bottom: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 10px; 
+            box-sizing: border-box; 
+            font-size: 15px;
+        }
+        button { 
+            background-color: #ff6b6b; 
+            color: white; 
+            border: none; 
+            padding: 15px; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            width: 100%; 
+            font-size: 16px; 
+            font-weight: bold; 
+            margin-bottom: 10px;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #fa5252; }
+        button.outline { background-color: white; color: #ff6b6b; border: 2px solid #ff6b6b; }
+        button.outline:hover { background-color: #fff4f4; }
+        
+        .result-box { 
+            background-color: #fff4f4; 
+            border: 2px dashed #ff6b6b; 
+            padding: 30px 20px; 
+            border-radius: 15px; 
+            margin: 20px 0; 
+            font-size: 28px; 
+            font-weight: 900; 
+            color: #d6336c; 
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="page1" class="page active">
+        <h2>앗, 이거 빼고! 🙅‍♀️</h2>
+        <p>알레르기나 피하고 싶은 음식을 적어주세요.</p>
+        <input type="text" id="dislikedFood" placeholder="예: 오이, 매운것, 해산물">
+        <button onclick="goToPage('page2')">다음으로</button>
+    </div>
+
+    <div id="page2" class="page">
+        <h2>어디까지 갈 수 있나요? 🚶‍♂️</h2>
+        <p>현재 상황에 맞는 이동 거리를 선택해 주세요.</p>
+        <select id="distance">
+            <option value="quick">도보 5분 이내 (빨리 먹고 싶어!)</option>
+            <option value="walk">도보 15분 이내 (산책 겸 걸어갈래)</option>
+            <option value="far">대중교통/차량 (맛있으면 멀어도 감)</option>
+        </select>
+        <button onclick="goToPage('page3')">다음으로</button>
+        <button class="outline" onclick="goToPage('page1')">뒤로 가기</button>
+    </div>
+
+    <div id="page3" class="page">
+        <h2>어떻게 고를까요? 🤔</h2>
+        <p>원하는 추천 방식을 선택해 주세요.</p>
+        
+        <select id="category" style="margin-bottom: 5px;">
+            <option value="한식">🍚 한식</option>
+            <option value="중식">🍜 중식</option>
+            <option value="양식">🍝 양식</option>
+            <option value="일식">🍣 일식</option>
+        </select>
+        <button onclick="recommend('category')">1. 위 종류로 추천받기</button>
+        
+        <hr style="border: 0; height: 1px; background: #eee; margin: 20px 0;">
+        
+        <button onclick="recommend('random')">2. 묻고 더블로! 무작위 추천 🎲</button>
+        <button onclick="recommend('weather')" id="weatherBtn">3. 날씨/시간대별 맞춤 추천 ⛅</button>
+        
+        <button class="outline" onclick="goToPage('page2')" style="margin-top: 15px;">뒤로 가기</button>
+    </div>
+
+    <div id="page4" class="page">
+        <h2>오늘의 추천 메뉴! 🎉</h2>
+        <div id="finalMenu" class="result-box">메뉴 이름</div>
+        <p id="reasonText"></p>
+        <button onclick="goToPage('page3')">다른 거 먹을래 (다시 뽑기)</button>
+        <button class="outline" onclick="resetApp()">처음부터 다시</button>
+    </div>
+</div>
+
+<script>
+    // 앱을 구동하는 핵심 논리(JavaScript)
+    
+    // 임시 메뉴 데이터베이스
+    const menuDB = {
+        '한식': ['김치찌개', '비빔밥', '제육볶음', '국밥', '삼겹살'],
+        '중식': ['짜장면', '짬뽕', '탕수육', '마라탕', '볶음밥'],
+        '양식': ['파스타', '피자', '스테이크', '햄버거', '리조또'],
+        '일식': ['사케동(연어덮밥)', '초밥', '돈가스', '우동', '라멘']
+    };
+    const allMenus = Object.values(menuDB).flat();
+
+    // 동적 버튼 텍스트 (시간대 반영)
+    window.onload = function() {
+        const hour = new Date().getHours();
+        const weatherBtn = document.getElementById('weatherBtn');
+        if(hour < 11) weatherBtn.innerText = "3. 상쾌한 아침 맞춤 추천 🌅";
+        else if(hour >= 11 && hour < 15) weatherBtn.innerText = "3. 든든한 점심 맞춤 추천 ☀️";
+        else if(hour >= 17 && hour < 21) weatherBtn.innerText = "3. 하루를 마감하는 저녁 추천 🌙";
+        else weatherBtn.innerText = "3. 출출한 야식 맞춤 추천 🦉";
+    }
+
+    // 페이지 이동 함수
+    function goToPage(pageId) {
+        document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+    }
+
+    // 초기화 함수
+    function resetApp() {
+        document.getElementById('dislikedFood').value = '';
+        goToPage('page1');
+    }
+
+    // 메뉴 추천 로직
+    function recommend(type) {
+        const disliked = document.getElementById('dislikedFood').value;
+        const distance = document.getElementById('distance').options[document.getElementById('distance').selectedIndex].text;
+        
+        let resultMenu = "";
+        let reason = `거리 설정: ${distance}<br>`;
+
+        if (disliked) {
+            reason += `(제외된 키워드: ${disliked})<br>`;
+        }
+
+        if (type === 'category') {
+            const category = document.getElementById('category').value;
+            const list = menuDB[category];
+            resultMenu = list[Math.floor(Math.random() * list.length)];
+            reason += `선택하신 <b>${category}</b> 중에서 골랐어요!`;
+        } 
+        else if (type === 'random') {
+            resultMenu = allMenus[Math.floor(Math.random() * allMenus.length)];
+            reason += "완전 무작위로 운명에 맡긴 결과입니다!";
+        } 
+        else if (type === 'weather') {
+            // 시간대 기반 단순화된 추천 로직 예시
+            const hour = new Date().getHours();
+            if(hour < 11 || hour >= 22) { resultMenu = '우동'; reason += "속이 편안해지는 따뜻한 국물을 추천해요."; }
+            else if(hour >= 11 && hour < 15) { resultMenu = '제육볶음'; reason += "오후를 버틸 에너지가 필요할 시간!"; }
+            else { resultMenu = '사케동(연어덮밥)'; reason += "하루의 피로를 녹여줄 깔끔하고 맛있는 메뉴예요."; }
+        }
+
+        document.getElementById('finalMenu').innerText = resultMenu;
+        document.getElementById('reasonText').innerHTML = reason;
+        
+        goToPage('page4');
+    }
+</script>
+
+</body>
+</html>
